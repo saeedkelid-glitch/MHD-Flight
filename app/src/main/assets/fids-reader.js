@@ -4,7 +4,7 @@ if(location.protocol!=="https:"||location.hostname!=="fids.airport.ir"||!(locati
 
   const clean=s=>String(s||"").replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\s+/g," ").trim();
   const key=s=>clean(s).toLowerCase().replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[أإآ]/g,"ا").replace(/[\u0640\u064b-\u065f]/g,"").replace(/[\s\u200c\u200d:：↑↓↕▲▼△▽⇅↔⌃⌄]/g,"");
-  const aliases={number:["شماره پرواز","شمارهٔ پرواز","شماره‌ی پرواز","کد پرواز","flight number","flight no","flight"],scheduled:["زمان برنامه ای","زمان برنامه‌ای","زمان برنامه","زمان برنامه ریزی شده","ساعت برنامه ای","ساعت برنامه","زمان مقرر","scheduled time","scheduled"],airline:["ایرلاین","شرکت هواپیمایی","نام ایرلاین","نام شرکت هواپیمایی","هواپیمایی","airline","carrier"],origin:["مبدا","مبدأ","شهر مبدا","فرودگاه مبدا","origin","from"],destination:["مقصد","شهر مقصد","فرودگاه مقصد","destination","to"],status:["وضعیت","وضعیت پرواز","flight status","status"],actual:["زمان واقعی","زمان انجام پرواز","ساعت واقعی","actual time","actual"],estimated:["زمان تخمینی","زمان پیش بینی شده","ساعت تخمینی","estimated time","estimated"]};
+  const aliases={day:["روز","day"],registration:["رجیستر","رجیستری","registration"],aircraft:["هواپیما","نوع هواپیما","aircraft"],counter:["کانتر","counter"],belt:["نقاله","belt"],date:["تاریخ","date"],number:["شماره پرواز","شمارهٔ پرواز","شماره‌ی پرواز","کد پرواز","flight number","flight no","flight"],scheduled:["زمان برنامه ای","زمان برنامه‌ای","زمان برنامه","زمان برنامه ریزی شده","ساعت برنامه ای","ساعت برنامه","زمان مقرر","scheduled time","scheduled"],airline:["ایرلاین","شرکت هواپیمایی","نام ایرلاین","نام شرکت هواپیمایی","هواپیمایی","airline","carrier"],origin:["مبدا","مبدأ","شهر مبدا","فرودگاه مبدا","origin","from"],destination:["مقصد","شهر مقصد","فرودگاه مقصد","destination","to"],status:["وضعیت","وضعیت پرواز","flight status","status"],actual:["تاریخ و زمان واقعی","زمان واقعی","زمان انجام پرواز","ساعت واقعی","actual time","actual"],estimated:["زمان تخمینی","زمان پیش بینی شده","ساعت تخمینی","estimated time","estimated"]};
   const field=s=>Object.keys(aliases).find(k=>aliases[k].some(a=>key(a)===key(s)));
   const attr=(e,k)=>e?.getAttribute?.(k)||"";
   const list=(e,q)=>Array.from(e?.querySelectorAll?.(q)||[]);
@@ -63,6 +63,15 @@ if(location.protocol!=="https:"||location.hostname!=="fids.airport.ir"||!(locati
   function extractRow(r,h){
     const cs=cells(r);if(!cs.length||cs.some(c=>Number(c.rowSpan)>1))return null;
     const expanded=cs.flatMap(c=>span(c)===1?[c]:Array(Math.min(span(c),100)).fill(null));
+    // Observed FIDS layout: the first two header columns (day and scheduled)
+    // are represented by a single TD, e.g. "یکشنبه 08:00".
+    // Only collapse this explicitly identified pair, never shift arbitrary columns.
+    let mergedDay=false;
+    if(expanded.length===h.length-1&&h[0]==="day"&&h[1]==="scheduled"){
+      const raw=value(expanded[0],"scheduled");
+      if(!/^(?:شنبه|یکشنبه|دوشنبه|سه[\s\u200c]*شنبه|چهارشنبه|پنج[\s\u200c]*شنبه|جمعه)\s*[0-9۰-۹٠-٩]{1,2}:[0-9۰-۹٠-٩]{2}(?:\s|$)/.test(raw))return null;
+      h=h.slice(1);mergedDay=true;
+    }
     if(expanded.length!==h.length)return null;
     const row={};
     for(let i=0;i<h.length;i++){const k=h[i],c=expanded[i];if(!k||!c)continue;
@@ -70,7 +79,8 @@ if(location.protocol!=="https:"||location.hostname!=="fids.airport.ir"||!(locati
       row[k]=value(c,k);
     }
     const number=clean(row.number),city=clean(row.origin||row.destination);
-    if(!number||number.length>40||!/[0-9۰-۹٠-٩]/.test(number)||!city||!row.scheduled||!row.airline||!row.status)return null;
+    if(!number||number.length>40||!/[0-9۰-۹٠-٩]/.test(number)||!city||!row.scheduled)return null;
+    if(mergedDay&&!/^[A-Z0-9۰-۹٠-٩\u0600-\u06ff -]{2,24}$/i.test(number))return null;
     if(field(number)||field(city))return null;
     return row;
   }

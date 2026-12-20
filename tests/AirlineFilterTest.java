@@ -14,6 +14,8 @@ public class AirlineFilterTest {
         check(!AirlineFilter.matches(AirlineFilter.key("تابان"),"ماهان"));
         check(AirlineFilter.matches(AirlineFilter.key("Turkish Airlines"),"TURKISH AIRLINES"));
         check(!AirlineFilter.matches(AirlineFilter.key("Turkish Airlines"),"Qatar Airways"));
+        check(AirlineFilter.matches(AirlineFilter.IRAN,"نسیم ایر"));
+        check(AirlineFilter.matches(AirlineFilter.IRAN,"پويا"));
         System.out.println("Airline filter tests passed");
     }
 }

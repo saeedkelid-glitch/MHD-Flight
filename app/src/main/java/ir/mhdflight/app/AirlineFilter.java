@@ -25,6 +25,7 @@ final class AirlineFilter {
         add("چابهار","چابهار ایر","Chabahar Airlines","Chabahar","IRU");
         add("ساها","Saha Airlines","Saha Air","IRZ");
         add("پویا","پویا ایر","Pouya Air","Pouya Airlines","PYA");
+        add("نسیم ایر","نسیم","Nasim Air","Nasim Airlines","NSN");
         add("یزد ایر","یزد","Yazd Air","Yazd Airways","YZD");
         add("آوا ایر","آوا","AVA Airlines","AVA Air","AVZ");
         add("رایان ایر","رایان","Rayan Air","Rayan Airlines");

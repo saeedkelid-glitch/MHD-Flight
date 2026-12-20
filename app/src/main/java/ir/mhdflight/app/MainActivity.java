@@ -77,7 +77,7 @@ public class MainActivity extends Activity {
         status=text("در حال اتصال به FIDS…",12,MUTED,false);panel.addView(status);
         count=text("",16,INK,true);panel.addView(count,spaced(-1,-2,3));
         flightList=new ListView(this);flightList.setDivider(null);flightList.setCacheColorHint(Color.TRANSPARENT);flightList.setClipToPadding(false);flightList.setPadding(dp(1),dp(2),dp(1),dp(5));flightList.setSelector(android.R.color.transparent);adapter=new FlightAdapter();flightList.setAdapter(adapter);panel.addView(flightList,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);TextView source=text("FIDS  •  نسخه ۰٫۹",11,MUTED,false);footer.addView(source,new LinearLayout.LayoutParams(0,-2,1));Button diag=button("گزارش اتصال");diag.setTextSize(12);diag.setBackground(ripple(BG,0));diag.setOnClickListener(v->diagnostic());footer.addView(diag,new LinearLayout.LayoutParams(-2,dp(36)));panel.addView(footer);
+        LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);TextView source=text("FIDS  •  نسخه ۱٫۰",11,MUTED,false);footer.addView(source,new LinearLayout.LayoutParams(0,-2,1));Button diag=button("گزارش اتصال");diag.setTextSize(12);diag.setBackground(ripple(BG,0));diag.setOnClickListener(v->diagnostic());footer.addView(diag,new LinearLayout.LayoutParams(-2,dp(36)));panel.addView(footer);
         setContentView(root);search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){render();}public void afterTextChanged(Editable e){}});
         try(InputStream in=getAssets().open("fids-category.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);script=new String(out.toByteArray(),StandardCharsets.UTF_8);}catch(IOException e){script=null;}
         web.setWebViewClient(new WebViewClient(){
@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
     private void fail(String reason){generation++;loading=false;ready=validPage();rows=new JSONArray();lastError=reason;status.setText(reason+" • نبود داده به معنی نبود پرواز نیست.");render();}
     private boolean current(int token){return !destroyed&&token==generation&&validPage()&&loading;}
     private void call(String mode,int token,java.util.function.Consumer<JSONObject> result){
-        if(!current(token))return;web.evaluateJavascript("("+script+")("+category+","+JSONObject.quote(mode)+")",raw->{if(!current(token))return;try{result.accept(new JSONObject(raw));}catch(Exception e){result.accept(new JSONObject());}});
+        if(!current(token))return;web.evaluateJavascript("("+script+")("+category+","+JSONObject.quote(mode)+")",raw->{if(!current(token))return;JSONObject parsed;try{parsed=new JSONObject(raw);}catch(Exception e){parsed=new JSONObject();try{parsed.put("reason","پاسخ خواندن جدول معتبر نبود.");}catch(JSONException ignored){}}result.accept(parsed);});
     }
     private void choose(int token,int attempt){
         if(!current(token))return;
@@ -121,7 +121,7 @@ public class MainActivity extends Activity {
     }
     private void read(int token,int attempt){
         if(!current(token))return;
-        call("read",token,data->{JSONArray found=data.optJSONArray("rows");if(data.optBoolean("ok")&&data.optInt("category",-1)==category&&found!=null){rows=found;loading=false;lastError="";status.setText("دریافت از FIDS: "+time("HH:mm:ss")+" • زمان به‌روزرسانی منبع نامشخص");render();}else if(attempt<8)handler.postDelayed(()->read(token,attempt+1),900);else fail(data.optString("reason","جدول قابل خواندن نیست."));});
+        call("read",token,data->{JSONArray found=data.optJSONArray("rows");if(data.optBoolean("ok")&&data.optInt("category",-1)==category&&found!=null){rows=found;loading=false;lastError="";status.setText("دریافت از FIDS: "+time("HH:mm:ss")+" • زمان به‌روزرسانی منبع نامشخص");render();}else if(attempt<8){lastError=data.optString("reason","جدول قابل خواندن نیست.");handler.postDelayed(()->read(token,attempt+1),900);}else fail(data.optString("reason","جدول قابل خواندن نیست."));});
     }
     private void diagnostic(){
         if(!validPage()||script==null){Toast.makeText(this,"اتصال هنوز برقرار نشده است.",Toast.LENGTH_SHORT).show();return;}
@@ -148,10 +148,13 @@ public class MainActivity extends Activity {
             int tint=0xfff2f2f7,fg=MUTED;
             if(s.contains("لغو")||s.contains("cancel")){tint=0xffffe8e7;fg=0xffb42318;}
             else if(s.contains("تاخیر")||s.contains("تأخیر")||s.contains("delay")){tint=0xfffff0d7;fg=GOLD;}
-            else if(s.contains("طبق برنامه")||s.contains("نشست")||s.contains("انجام")||s.contains("پرواز کرد")){tint=0xffe6f5eb;fg=0xff16743b;}
+            else if(s.contains("طبق برنامه")||s.contains("نشست")||s.contains("انجام")||s.contains("پرواز کرد")||s.contains("پروازکرد")){tint=0xffe6f5eb;fg=0xff16743b;}
             TextView badge=text(state,13,fg,true);badge.setBackground(shape(tint,0));badge.setPadding(dp(11),dp(5),dp(11),dp(5));card.addView(badge,new LinearLayout.LayoutParams(-2,-2));
             if(!r.optString("actual").isEmpty())card.addView(text("زمان واقعی: "+r.optString("actual"),13,INK,false));
             if(!r.optString("estimated").isEmpty())card.addView(text("زمان تخمینی: "+r.optString("estimated"),13,INK,false));
+            String details="";
+            for(String[] pair:new String[][]{{"aircraft","هواپیما"},{"registration","رجیستر"},{ "counter","کانتر"},{"belt","نقاله"}}){String val=r.optString(pair[0]);if(!val.isEmpty()){if(!details.isEmpty())details+="  •  ";details+=pair[1]+": "+val;}}
+            if(!details.isEmpty())card.addView(text(details,12,MUTED,false));
             return outer;
         }
     }

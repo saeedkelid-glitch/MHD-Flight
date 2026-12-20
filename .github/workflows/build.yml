@@ -43,6 +43,8 @@ jobs:
         run: node tests/fids-category.test.js
       - name: Test responsive FIDS tables
         run: node tests/fids-responsive.test.js
+      - name: Test actual device-report regression
+        run: node tests/fids-device-report.test.js
       - name: Test airline filters
         run: |
           mkdir -p /tmp/mhd-filter-test
