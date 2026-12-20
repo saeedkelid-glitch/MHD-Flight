@@ -160,7 +160,7 @@ if(!proof)return {ok:false,reason:"فعال بودن دسته انتخاب‌ش�
 const scope=uniqueTarget&&vis(p)?(p.matches("table")?{querySelectorAll:()=>[p]}:p):document;
 const result=readTables(scope);
 if(!result.ok)return result;
-const direction=index%2===0?"ورودی":"خروجی";
-if(result.groups.length!==1||result.groups[0].direction!==direction)return {ok:false,reason:"جدول این دسته به‌طور یکتا تأیید نشد."};
+const expectedDirection=index%2===0?"ورودی":"خروجی";
+if(result.groups.length!==1||result.groups[0].direction!==expectedDirection)return {ok:false,reason:"جدول این دسته به‌طور یکتا تأیید نشد."};
 return {ok:true,category:index,rows:result.groups[0].rows};
 })
