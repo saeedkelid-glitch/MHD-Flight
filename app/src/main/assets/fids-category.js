@@ -1,4 +1,4 @@
-(function(index,mode,airportId="102"){
+(function(index,mode,airportId){
 "use strict";
 const labels=["پروازهای ورودی داخلی","پروازهای خروجی داخلی","پروازهای ورودی خارجی","پروازهای خروجی خارجی"];
 if(location.protocol!=="https:"||location.hostname!=="fids.airport.ir")return {ok:false,reason:"نشانی FIDS تأیید نشد."};
@@ -26,7 +26,7 @@ function airportDirectory(){
  return Array.from(result.values()).slice(0,200);
 }
 if(mode==="directory")return {ok:true,airports:airportDirectory()};
-airportId=String(airportId);
+airportId=String(airportId||"102");
 const pathId=location.pathname.match(/^\/([1-9]\d{0,7})(?:\/|$)/);
 const queryId=new URLSearchParams(location.search).get("public_airport_id");
 if(!/^[1-9]\d{0,7}$/.test(airportId)||!(pathId?pathId[1]===airportId:queryId===airportId))return {ok:false,reason:"فرودگاه انتخاب‌شده تأیید نشد."};
