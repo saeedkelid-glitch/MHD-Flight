@@ -41,6 +41,8 @@ jobs:
         run: node tests/fids-reader.test.js
       - name: Test hidden FIDS category selection
         run: node tests/fids-category.test.js
+      - name: Test responsive FIDS tables
+        run: node tests/fids-responsive.test.js
       - name: Test airline filters
         run: |
           mkdir -p /tmp/mhd-filter-test

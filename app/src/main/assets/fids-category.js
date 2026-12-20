@@ -39,7 +39,115 @@ const uniqueTarget=p&&targets.filter(x=>x===p).length===1;
 const targetProven=uniqueTarget&&vis(p)&&targets.every((x,i)=>i===index||!x||!vis(x));
 const activeProven=active[index]&&active.filter(Boolean).length===1;
 const proof=targetProven||activeProven;
-if(mode==="diagnostic")return {ok:true,labels:controls.map((e,i)=>({label:labels[i],found:!!e,tag:e?.tagName||"",active:active[i],target:targets[i]?.id||"",targetVisible:!!targets[i]&&vis(targets[i])})),tables:Array.from(document.querySelectorAll("table")).slice(0,30).map(t=>({id:t.id,visible:vis(t),rows:t.tBodies?.[0]?.rows.length||0})),ready:document.readyState};
+
+  const clean=s=>String(s||"").replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\s+/g," ").trim();
+  const key=s=>clean(s).toLowerCase().replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[أإآ]/g,"ا").replace(/[\u0640\u064b-\u065f]/g,"").replace(/[\s\u200c\u200d:：↑↓↕▲▼△▽⇅↔⌃⌄]/g,"");
+  const aliases={number:["شماره پرواز","شمارهٔ پرواز","شماره‌ی پرواز","کد پرواز","flight number","flight no","flight"],scheduled:["زمان برنامه ای","زمان برنامه‌ای","زمان برنامه","زمان برنامه ریزی شده","ساعت برنامه ای","ساعت برنامه","زمان مقرر","scheduled time","scheduled"],airline:["ایرلاین","شرکت هواپیمایی","نام ایرلاین","نام شرکت هواپیمایی","هواپیمایی","airline","carrier"],origin:["مبدا","مبدأ","شهر مبدا","فرودگاه مبدا","origin","from"],destination:["مقصد","شهر مقصد","فرودگاه مقصد","destination","to"],status:["وضعیت","وضعیت پرواز","flight status","status"],actual:["زمان واقعی","زمان انجام پرواز","ساعت واقعی","actual time","actual"],estimated:["زمان تخمینی","زمان پیش بینی شده","ساعت تخمینی","estimated time","estimated"]};
+  const field=s=>Object.keys(aliases).find(k=>aliases[k].some(a=>key(a)===key(s)));
+  const attr=(e,k)=>e?.getAttribute?.(k)||"";
+  const list=(e,q)=>Array.from(e?.querySelectorAll?.(q)||[]);
+  const cells=r=>Array.from(r?.cells||[]);
+  const bodyRows=t=>Array.from(t.tBodies||[]).flatMap(b=>Array.from(b.rows||[]));
+  function visible(e){
+    for(let n=e;n&&n.nodeType===1;n=n.parentElement){const s=getComputedStyle(n);if(n.hidden||s.display==="none"||s.visibility==="hidden"||s.visibility==="collapse")return false;}
+    return true;
+  }
+  function uniqueField(candidates){
+    const hits=[...new Set(candidates.map(field).filter(Boolean))];
+    return hits.length===1?hits[0]:undefined;
+  }
+  function header(c){
+    const candidates=[c.innerText,c.textContent,attr(c,"title"),attr(c,"aria-label"),attr(c,"abbr"),attr(c,"data-title"),attr(c,"data-label")];
+    for(const n of list(c,"a,button,span,label,strong,abbr,div"))candidates.push(n.innerText,n.textContent,attr(n,"title"),attr(n,"aria-label"));
+    return uniqueField(candidates);
+  }
+  function cellLabel(c){
+    const candidates=["data-label","data-title","data-th","data-header","data-column","aria-label"].map(k=>attr(c,k));
+    for(const id of attr(c,"headers").split(/\s+/).filter(Boolean)){const h=document.getElementById?.(id);if(h)candidates.push(h.innerText,h.textContent);}
+    for(const n of list(c,"label,[data-label],[data-title],.label,.cell-label,.table-label"))candidates.push(n.innerText,n.textContent,attr(n,"data-label"),attr(n,"data-title"));
+    const raw=String(c.innerText||c.textContent||"").trim();
+    if(raw.includes("\n"))candidates.push(raw.split(/\n/)[0]);
+    const colon=raw.match(/^([^:：]{1,60})[:：]/);if(colon)candidates.push(colon[1]);
+    return uniqueField(candidates);
+  }
+  function value(c,k){
+    const raw=String(c.innerText||c.textContent||"");
+    const parts=raw.split(/\n+/).map(clean).filter(Boolean);
+    while(parts.length>1&&field(parts[0])===k)parts.shift();
+    let v=clean(parts.join(" "));
+    const colon=v.match(/^([^:：]{1,60})[:：]\s*(.*)$/);
+    if(colon&&field(colon[1])===k)v=colon[2];
+    if(field(v)===k)v="";
+    if(!v){const im=c.querySelector?.("img[alt],img[title]");if(im)v=clean(attr(im,"alt")||attr(im,"title"));}
+    if(!v&&k==="airline")v=clean(attr(c,"title"));
+    return v.slice(0,240);
+  }
+  const span=c=>Math.max(1,Number(c.colSpan)||1);
+  function expand(cs,mapper){return cs.flatMap(c=>{const n=span(c);return n===1?[mapper(c)]:Array(Math.min(n,100)).fill(undefined);});}
+  const required=["number","scheduled","airline","status"];
+  function direction(h){
+    if(!required.every(k=>h.filter(x=>x===k).length===1))return null;
+    const o=h.filter(x=>x==="origin").length,d=h.filter(x=>x==="destination").length;
+    return o===1&&d===0?"ورودی":d===1&&o===0?"خروجی":null;
+  }
+  function maps(t){
+    const heads=Array.from(t.tHead?.rows||[]);
+    // Some responsive tables place a TH header row in the body instead of THEAD.
+    for(const r of bodyRows(t).slice(0,8))if(cells(r).some(c=>c.tagName==="TH"))heads.push(r);
+    const candidates=heads.map(r=>expand(cells(r),header)).filter(h=>direction(h));
+    const unique=[...new Map(candidates.map(h=>[JSON.stringify(h),h])).values()];
+    return unique;
+  }
+  function extractRow(r,h){
+    const cs=cells(r);if(!cs.length||cs.some(c=>Number(c.rowSpan)>1))return null;
+    const expanded=cs.flatMap(c=>span(c)===1?[c]:Array(Math.min(span(c),100)).fill(null));
+    if(expanded.length!==h.length)return null;
+    const row={};
+    for(let i=0;i<h.length;i++){const k=h[i],c=expanded[i];if(!k||!c)continue;
+      const label=cellLabel(c);if(label&&label!==k)return null;
+      row[k]=value(c,k);
+    }
+    const number=clean(row.number),city=clean(row.origin||row.destination);
+    if(!number||number.length>40||!/[0-9۰-۹٠-٩]/.test(number)||!city||!row.scheduled||!row.airline||!row.status)return null;
+    if(field(number)||field(city))return null;
+    return row;
+  }
+  function tableRead(t){
+    const hs=maps(t),rows=[],dirs=new Set();let matched=hs.length>0;
+    for(const r of bodyRows(t)){
+      if(rows.length>=1500||!visible(r))continue;
+      const cs=cells(r);
+      if(cs.some(c=>c.tagName==="TH"))continue;
+      const own=expand(cs,cellLabel),ownDir=direction(own);
+      // Prefer explicit per-cell labels; otherwise use a uniquely compatible header.
+      const options=ownDir?[own]:hs;
+      if(ownDir)matched=true;
+      const possible=options.map(h=>({dir:direction(h),row:extractRow(r,h)})).filter(x=>x.row);
+      const unique=[...new Map(possible.map(x=>[JSON.stringify(x),x])).values()];
+      if(unique.length!==1)continue;
+      dirs.add(unique[0].dir);rows.push(unique[0].row);
+    }
+    return {matched,rows,direction:dirs.size===1?[...dirs][0]:null};
+  }
+  function inspect(t){
+    const short=s=>clean(s).slice(0,100);
+    const describe=c=>({text:short(c.textContent),visibleText:short(c.innerText),tag:c.tagName||"",span:span(c),field:header(c)||cellLabel(c)||"",labels:Object.fromEntries(["data-label","data-title","data-th","data-header","aria-label","title","headers"].map(k=>[k,short(attr(c,k))]).filter(x=>x[1])),children:list(c,"a,button,span,label").slice(0,4).map(n=>short(n.textContent))});
+    const rows=bodyRows(t);
+    return {id:t.id||"",visible:visible(t),rows:rows.length,headers:Array.from(t.tHead?.rows||[]).slice(0,4).map(r=>cells(r).slice(0,20).map(describe)),sample:visible(t)?rows.slice(0,2).map(r=>cells(r).slice(0,20).map(describe)):[],maps:maps(t)};
+  }
+  function readTables(scope){
+    const groups=[],seen=new Set();let matched=0;
+    for(const t of Array.from(scope.querySelectorAll("table")).slice(0,100)){
+      if(!visible(t))continue;
+      const r=tableRead(t);if(r.matched)matched++;
+      if(!r.rows.length||!r.direction)continue;
+      const signature=JSON.stringify([r.direction,r.rows]);if(seen.has(signature))continue;
+      seen.add(signature);groups.push({direction:r.direction,rows:r.rows});
+    }
+    if(!groups.length)return {ok:false,matched,reason:matched?"ردیف قابل خواندن پیدا نشد؛ این به معنی نبود پرواز نیست.":"ساختار ستون‌های جدول فعال هنوز شناسایی نشد."};
+    return {ok:true,groups,matched};
+  }
+if(mode==="diagnostic")return {ok:true,labels:controls.map((e,i)=>({label:labels[i],found:!!e,tag:e?.tagName||"",active:active[i],target:targets[i]?.id||"",targetVisible:!!targets[i]&&vis(targets[i])})),tables:Array.from(document.querySelectorAll("table")).slice(0,8).map(inspect),ready:document.readyState};
 if(!chosen)return {ok:false,reason:"کنترل دسته پرواز در FIDS پیدا نشد."};
 if(mode==="select"){
  if(!proof){
@@ -50,60 +158,7 @@ if(mode==="select"){
 }
 if(!proof)return {ok:false,reason:"فعال بودن دسته انتخاب‌شده هنوز تأیید نشده است."};
 const scope=uniqueTarget&&vis(p)?(p.matches("table")?{querySelectorAll:()=>[p]}:p):document;
-const result=(()=>{
-  "use strict";
-  if(location.protocol!=="https:"||location.hostname!=="fids.airport.ir"||
-     !(location.pathname.startsWith("/102/")||location.pathname==="/102"||
-       new URLSearchParams(location.search).get("public_airport_id")==="102"))
-    return {ok:false,reason:"صفحه رسمی مشهد باز نیست."};
-  const clean=s=>String(s||"").replace(/\u00a0/g," ").replace(/\s+/g," ").trim();
-  const key=s=>clean(s).replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[أإآ]/g,"ا").replace(/[\s\u200c\u200f\u200e:：]/g,"");
-  const aliases={number:["شماره پرواز"],scheduled:["زمان برنامه ای","زمان برنامه‌ای","زمان برنامه"],airline:["ایرلاین","شرکت هواپیمایی"],origin:["مبدا","مبدأ"],destination:["مقصد"],status:["وضعیت","وضعیت پرواز"],actual:["زمان واقعی","زمان انجام پرواز"],estimated:["زمان تخمینی","زمان پیش بینی شده"]};
-  const field=s=>Object.keys(aliases).find(k=>aliases[k].some(a=>key(a)===key(s)));
-  function visible(e){
-    for(let n=e;n&&n.nodeType===1;n=n.parentElement){
-      const s=getComputedStyle(n);
-      if(n.hidden||s.display==="none"||s.visibility==="hidden"||s.visibility==="collapse")return false;
-    }
-    return true;
-  }
-  function value(c,header){
-    const raw=String(c.innerText||c.textContent||"");
-    const parts=raw.split(/\n+/).map(clean).filter(Boolean);
-    if(parts.length>1&&field(parts[0])===header)parts.shift();
-    let v=clean(parts.join(" "));
-    if(!v){const im=c.querySelector("img[alt]");if(im)v=clean(im.getAttribute("alt"));}
-    return v.slice(0,240);
-  }
-  const groups=[],seen=new Set();let matched=0;
-  for(const t of Array.from(scope.querySelectorAll("table")).slice(0,100)){
-    if(!visible(t)||!t.tHead)continue;
-    const heads=Array.from(t.tHead.rows).map(r=>Array.from(r.cells).map(c=>field(c.textContent)));
-    const h=heads.find(a=>["number","scheduled","airline","status"].every(k=>a.includes(k))&&(a.includes("origin")||a.includes("destination")));
-    if(!h||h.includes("origin")&&h.includes("destination"))continue;
-    matched++;
-    const direction=h.includes("origin")?"ورودی":"خروجی";
-    const rows=[];
-    for(const body of Array.from(t.tBodies)){
-      for(const r of Array.from(body.rows)){
-        if(rows.length>=1500||!visible(r))continue;
-        const cells=Array.from(r.cells);
-        if(cells.length!==h.length||cells.some(c=>c.colSpan>1||c.rowSpan>1))continue;
-        const row={};
-        h.forEach((k,i)=>{if(k)row[k]=value(cells[i],k)});
-        if(!row.number||row.number.length>40||!/[0-9۰-۹٠-٩]/.test(row.number)||!(row.origin||row.destination))continue;
-        rows.push(row);
-      }
-    }
-    if(!rows.length)continue;
-    // Ignore only identical responsive copies of entire tables, not repeated flights.
-    const signature=JSON.stringify([direction,rows]);
-    if(seen.has(signature))continue;
-    seen.add(signature);groups.push({direction,rows});
-  }
-  if(!groups.length)return {ok:false,matched,reason:matched?"ردیف قابل خواندن پیدا نشد؛ این به معنی نبود پرواز نیست.":"ساختار جدول فعال هنوز شناسایی نشد."};
-  return {ok:true,groups,matched};
-})();
+const result=readTables(scope);
 if(!result.ok)return result;
 const direction=index%2===0?"ورودی":"خروجی";
 if(result.groups.length!==1||result.groups[0].direction!==direction)return {ok:false,reason:"جدول این دسته به‌طور یکتا تأیید نشد."};
