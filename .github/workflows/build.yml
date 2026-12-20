@@ -30,22 +30,22 @@ jobs:
           fi
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
-      - name: Validate bundled dashboard script
+      - name: Validate FIDS scripts
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          html = Path('app/src/main/assets/index.html').read_text()
-          assert 'https://asemanjoo.ir/airport/MHD/arrivals' in html
-          assert 'id="publicTabs"' in html
-          assert 'https://fids.airport.ir/102/' in html
-          Path('/tmp/mhd-dashboard.js').write_text(re.search(r'<script>(.*?)</script>',html,re.S).group(1))
-          PY
-          node --check /tmp/mhd-dashboard.js
+          node --check app/src/main/assets/fids-reader.js
+          node --check app/src/main/assets/fids-category.js
+          test ! -f app/src/main/assets/index.html
+          test ! -f app/src/main/java/ir/mhdflight/app/OfficialActivity.java
+          ! grep -R -Ei 'asemanjoo|flightera|airportinformation' app/src/main
       - name: Test FIDS table reader with synthetic fixtures
         run: node tests/fids-reader.test.js
       - name: Test hidden FIDS category selection
         run: node tests/fids-category.test.js
+      - name: Test airline filters
+        run: |
+          mkdir -p /tmp/mhd-filter-test
+          javac -d /tmp/mhd-filter-test app/src/main/java/ir/mhdflight/app/AirlineFilter.java tests/AirlineFilterTest.java
+          java -cp /tmp/mhd-filter-test ir.mhdflight.app.AirlineFilterTest
       - run: gradle :app:assembleDebug --no-daemon
       - run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
