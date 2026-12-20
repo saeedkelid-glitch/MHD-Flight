@@ -14,4 +14,19 @@
         <item name="android:windowMinWidthMajor">85%</item>
         <item name="android:windowMinWidthMinor">90%</item>
     </style>
+    <style name="AppThemeDark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#72B6FF</item>
+        <item name="android:windowBackground">#111113</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#111113</item>
+        <item name="android:navigationBarColor">#111113</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <style name="AirlineDialogDark" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#72B6FF</item>
+        <item name="android:windowBackground">@drawable/dialog_background_dark</item>
+        <item name="android:windowMinWidthMajor">85%</item>
+        <item name="android:windowMinWidthMinor">90%</item>
+    </style>
 </resources>

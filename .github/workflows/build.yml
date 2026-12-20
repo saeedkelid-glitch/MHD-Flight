@@ -52,6 +52,11 @@ jobs:
           mkdir -p /tmp/mhd-filter-test
           javac -d /tmp/mhd-filter-test app/src/main/java/ir/mhdflight/app/AirlineFilter.java tests/AirlineFilterTest.java
           java -cp /tmp/mhd-filter-test ir.mhdflight.app.AirlineFilterTest
+      - name: Test logo contrast
+        run: |
+          mkdir -p /tmp/mhd-logo-test
+          javac -d /tmp/mhd-logo-test app/src/main/java/ir/mhdflight/app/LogoContrast.java tests/LogoContrastTest.java
+          java -cp /tmp/mhd-logo-test ir.mhdflight.app.LogoContrastTest
       - run: gradle :app:assembleDebug --no-daemon
       - run: |
           APK=app/build/outputs/apk/debug/app-debug.apk

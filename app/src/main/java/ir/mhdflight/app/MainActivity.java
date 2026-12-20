@@ -25,7 +25,12 @@ import java.util.*;
 public class MainActivity extends Activity {
     static final String OFFICIAL="https://fids.airport.ir/102/%D8%A7%D8%B7%D9%84%D8%A7%D8%B9%D8%A7%D8%AA-%D9%BE%D8%B1%D9%88%D8%A7%D8%B2-%D9%81%D8%B1%D9%88%D8%AF%DA%AF%D8%A7%D9%87-%D9%85%D8%B4%D9%87%D8%AF";
     private static final String[] LABELS={"ورودی داخلی","خروجی داخلی","ورودی خارجی","خروجی خارجی"};
-    private static final int BG=0xfff2f2f7,CARD=0xffffffff,INK=0xff1c1c1e,MUTED=0xff636366,CYAN=0xff0071e3,GOLD=0xff9a5a00,LINE=0xffe5e5ea;
+    private int BG,CARD,INK,MUTED,CYAN,GOLD,LINE,CONTROL,SELECTED;
+    private boolean dark;
+    private FrameLayout root;
+    private LinearLayout panel,timeBox,segments;
+    private TextView title,clockLabel,source;
+    private Button themeButton,refreshButton,diagButton;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private WebView web;
     private TextView status,clock,count;
@@ -50,6 +55,36 @@ public class MainActivity extends Activity {
     private String script,lastError="";
     private final Runnable periodic=new Runnable(){public void run(){if(!active||destroyed)return;if(!loading)reload();handler.postDelayed(this,60000);}};
     private final Runnable clockTick=new Runnable(){public void run(){if(!active||destroyed)return;clock.setText(time("HH:mm"));handler.postDelayed(this,1000);}};
+    private void palette(){
+        BG=dark?0xff111113:0xfff2f2f7;CARD=dark?0xff242428:0xffffffff;
+        INK=dark?0xfff5f5f7:0xff1c1c1e;MUTED=dark?0xffb5b5bf:0xff636366;
+        CYAN=dark?0xff72b6ff:0xff0071e3;GOLD=dark?0xffffc46b:0xff9a5a00;
+        LINE=dark?0xff404048:0xffe5e5ea;CONTROL=dark?0xff303036:0xffe5e5ea;
+        SELECTED=0xff0071e3;
+    }
+    private int dialogStyle(){return dark?R.style.AirlineDialogDark:R.style.AirlineDialog;}
+    private void systemBars(){
+        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(android.os.Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
+        if(android.os.Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}
+    }
+    private void recolorButton(Button b){b.setTextColor(CYAN);b.setBackground(ripple(CARD,LINE));}
+    private void applyTheme(){
+        palette();systemBars();
+        root.setBackgroundColor(BG);panel.setBackgroundColor(BG);
+        title.setTextColor(INK);clock.setTextColor(INK);clockLabel.setTextColor(MUTED);
+        timeBox.setBackground(shape(CARD,LINE));segments.setBackground(shape(CONTROL,0));
+        recolorButton(airportButton);recolorButton(airlineButton);recolorButton(refreshButton);recolorButton(themeButton);
+        themeButton.setText(dark?"☀":"☾");themeButton.setContentDescription(dark?"حالت روشن":"حالت تیره");
+        search.setTextColor(INK);search.setHintTextColor(MUTED);search.setBackground(shape(CONTROL,0));
+        status.setTextColor(MUTED);count.setTextColor(INK);source.setTextColor(MUTED);
+        diagButton.setTextColor(CYAN);diagButton.setBackground(ripple(BG,0));
+        updateTabs();
+        // Keep the loaded rows, category, filters, search and scroll position.
+        int pos=flightList.getFirstVisiblePosition();View first=flightList.getChildAt(0);int offset=first==null?0:first.getTop();
+        adapter.notifyDataSetChanged();flightList.setSelectionFromTop(pos,offset);
+    }
+    private void toggleTheme(){dark=!dark;getPreferences(0).edit().putBoolean("darkTheme",dark).apply();applyTheme();}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private String time(String format){SimpleDateFormat fmt=new SimpleDateFormat(format,Locale.US);fmt.setTimeZone(TimeZone.getTimeZone("Asia/Tehran"));return fmt.format(new Date());}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));t.setPadding(0,dp(2),0,dp(2));return t;}
@@ -62,33 +97,31 @@ public class MainActivity extends Activity {
     private boolean allowed(Uri u){return airportId.equals(idFrom(u));}
     private boolean validPage(){return web!=null&&web.getUrl()!=null&&allowed(Uri.parse(web.getUrl()));}
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);airports.put("102","مشهد");try{JSONObject saved=new JSONObject(getPreferences(0).getString("airports","{}"));Iterator<String> it=saved.keys();while(it.hasNext()){String id=it.next();if(id.matches("[1-9][0-9]{0,7}")&&!id.equals("102"))airports.put(id,saved.getString(id));}}catch(Exception ignored){}if(state!=null){airportId=state.getString("airportId","102");if(!airports.containsKey(airportId))airportId="102";airportName=airports.get(airportId);category=Math.max(0,Math.min(3,state.getInt("category",0)));airlineFilter=state.getString("airlineFilter",AirlineFilter.ALL);airlineLabel=state.getString("airlineLabel","همه ایرلاین‌ها");}
-        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|(android.os.Build.VERSION.SDK_INT>=26?View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
-        if(android.os.Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}
+        dark=getPreferences(0).getBoolean("darkTheme",false);setTheme(dark?R.style.AppThemeDark:R.style.AppTheme);palette();super.onCreate(state);airports.put("102","مشهد");try{JSONObject saved=new JSONObject(getPreferences(0).getString("airports","{}"));Iterator<String> it=saved.keys();while(it.hasNext()){String id=it.next();if(id.matches("[1-9][0-9]{0,7}")&&!id.equals("102"))airports.put(id,saved.getString(id));}}catch(Exception ignored){}if(state!=null){airportId=state.getString("airportId","102");if(!airports.containsKey(airportId))airportId="102";airportName=airports.get(airportId);category=Math.max(0,Math.min(3,state.getInt("category",0)));airlineFilter=state.getString("airlineFilter",AirlineFilter.ALL);airlineLabel=state.getString("airlineLabel","همه ایرلاین‌ها");}
+        systemBars();
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        FrameLayout root=new FrameLayout(this);root.setBackgroundColor(BG);
+        root=new FrameLayout(this);root.setBackgroundColor(BG);
         if(android.os.Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets b=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(b.left,b.top,b.right,b.bottom);return i;});
         // Keep a full-size, noninteractive browser behind an opaque native interface.
         web=new WebView(this);web.setFocusable(false);web.setFocusableInTouchMode(false);web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);web.setOnTouchListener((v,e)->true);
         WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setUseWideViewPort(true);ws.setLoadWithOverviewMode(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);ws.setJavaScriptCanOpenWindowsAutomatically(false);ws.setSupportMultipleWindows(false);
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);panel.setBackgroundColor(BG);panel.setClickable(true);panel.setPadding(dp(16),dp(8),dp(16),dp(5));root.addView(panel,new FrameLayout.LayoutParams(-1,-1));
+        panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);panel.setBackgroundColor(BG);panel.setClickable(true);panel.setPadding(dp(16),dp(8),dp(16),dp(5));root.addView(panel,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout titles=new LinearLayout(this);titles.setOrientation(LinearLayout.VERTICAL);
-        TextView title=text("MHD Flight",30,INK,true);title.setTextDirection(View.TEXT_DIRECTION_LTR);title.setGravity(Gravity.RIGHT);titles.addView(title);
+        title=text("MHD Flight",30,INK,true);title.setTextDirection(View.TEXT_DIRECTION_LTR);title.setGravity(Gravity.RIGHT);titles.addView(title);
         airportButton=button("✈  "+airportName+"  ▾");airportButton.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);airportButton.setOnClickListener(v->chooseAirport());titles.addView(airportButton,new LinearLayout.LayoutParams(-1,dp(39)));header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
-        LinearLayout timeBox=new LinearLayout(this);timeBox.setOrientation(LinearLayout.VERTICAL);timeBox.setGravity(Gravity.CENTER);timeBox.setBackground(shape(CARD,LINE));timeBox.setPadding(dp(13),dp(5),dp(13),dp(5));
-        clock=text(time("HH:mm"),24,INK,true);clock.setTextDirection(View.TEXT_DIRECTION_LTR);timeBox.addView(clock);timeBox.addView(text("ساعت ایران",11,MUTED,false));header.addView(timeBox);panel.addView(header,spaced(-1,-2,12));
-        LinearLayout segments=new LinearLayout(this);segments.setOrientation(LinearLayout.VERTICAL);segments.setBackground(shape(0xffe5e5ea,0));segments.setPadding(dp(3),dp(3),dp(3),dp(3));
+        timeBox=new LinearLayout(this);timeBox.setOrientation(LinearLayout.VERTICAL);timeBox.setGravity(Gravity.CENTER);timeBox.setBackground(shape(CARD,LINE));timeBox.setPadding(dp(13),dp(5),dp(13),dp(5));
+        clock=text(time("HH:mm"),24,INK,true);clock.setTextDirection(View.TEXT_DIRECTION_LTR);timeBox.addView(clock);clockLabel=text("ساعت ایران",11,MUTED,false);timeBox.addView(clockLabel);header.addView(timeBox);themeButton=button(dark?"☀":"☾");themeButton.setTextSize(22);themeButton.setContentDescription(dark?"حالت روشن":"حالت تیره");themeButton.setOnClickListener(v->toggleTheme());LinearLayout.LayoutParams themeParams=new LinearLayout.LayoutParams(dp(42),dp(42));themeParams.setMarginStart(dp(6));header.addView(themeButton,themeParams);panel.addView(header,spaced(-1,-2,12));
+        segments=new LinearLayout(this);segments.setOrientation(LinearLayout.VERTICAL);segments.setBackground(shape(CONTROL,0));segments.setPadding(dp(3),dp(3),dp(3),dp(3));
         for(int i=0;i<2;i++){LinearLayout line=new LinearLayout(this);for(int j=0;j<2;j++){final int k=i*2+j;Button b=button((k%2==0?"↘ ":"↗ ")+LABELS[k]);tabs[k]=b;b.setOnClickListener(v->select(k));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(43),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));line.addView(b,lp);}segments.addView(line);}panel.addView(segments,spaced(-1,-2,10));
-        LinearLayout tools=new LinearLayout(this);Button refresh=button("↻  تازه‌سازی");refresh.setOnClickListener(v->reload());LinearLayout.LayoutParams refreshParams=new LinearLayout.LayoutParams(0,dp(43),1);refreshParams.setMarginEnd(dp(8));tools.addView(refresh,refreshParams);
+        LinearLayout tools=new LinearLayout(this);refreshButton=button("↻  تازه‌سازی");refreshButton.setOnClickListener(v->reload());LinearLayout.LayoutParams refreshParams=new LinearLayout.LayoutParams(0,dp(43),1);refreshParams.setMarginEnd(dp(8));tools.addView(refreshButton,refreshParams);
         airlineButton=button(airlineLabel+" ▾");airlineButton.setOnClickListener(v->chooseAirline());airlineButton.setSingleLine(true);airlineButton.setEllipsize(android.text.TextUtils.TruncateAt.END);tools.addView(airlineButton,new LinearLayout.LayoutParams(0,dp(43),2));panel.addView(tools,spaced(-1,-2,8));
-        search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setTextColor(INK);search.setHintTextColor(MUTED);search.setHint("⌕  جستجوی شماره، شهر یا ایرلاین");search.setBackground(shape(0xffe5e5ea,0));search.setPadding(dp(13),dp(8),dp(13),dp(8));search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);panel.addView(search,spaced(-1,dp(43),7));
+        search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setTextColor(INK);search.setHintTextColor(MUTED);search.setHint("⌕  جستجوی شماره، شهر یا ایرلاین");search.setBackground(shape(CONTROL,0));search.setPadding(dp(13),dp(8),dp(13),dp(8));search.setInputType(android.text.InputType.TYPE_CLASS_TEXT);panel.addView(search,spaced(-1,dp(43),7));
         status=text("در حال اتصال به FIDS…",12,MUTED,false);panel.addView(status);
         count=text("",16,INK,true);panel.addView(count,spaced(-1,-2,3));
         flightList=new ListView(this);flightList.setDivider(null);flightList.setCacheColorHint(Color.TRANSPARENT);flightList.setClipToPadding(false);flightList.setPadding(dp(1),dp(2),dp(1),dp(5));flightList.setSelector(android.R.color.transparent);adapter=new FlightAdapter();flightList.setAdapter(adapter);panel.addView(flightList,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);TextView source=text("FIDS  •  نسخه ۱٫۱",11,MUTED,false);footer.addView(source,new LinearLayout.LayoutParams(0,-2,1));Button diag=button("گزارش اتصال");diag.setTextSize(12);diag.setBackground(ripple(BG,0));diag.setOnClickListener(v->diagnostic());footer.addView(diag,new LinearLayout.LayoutParams(-2,dp(36)));panel.addView(footer);
+        LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);source=text("FIDS  •  نسخه ۱٫۲",11,MUTED,false);footer.addView(source,new LinearLayout.LayoutParams(0,-2,1));diagButton=button("گزارش اتصال");diagButton.setTextSize(12);diagButton.setBackground(ripple(BG,0));diagButton.setOnClickListener(v->diagnostic());footer.addView(diagButton,new LinearLayout.LayoutParams(-2,dp(36)));panel.addView(footer);
         setContentView(root);search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){render();}public void afterTextChanged(Editable e){}});
         try(InputStream in=getAssets().open("fids-category.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);script=new String(out.toByteArray(),StandardCharsets.UTF_8);}catch(IOException e){script=null;}
         web.setWebViewClient(new WebViewClient(){
@@ -119,20 +152,20 @@ public class MainActivity extends Activity {
     }
     private void chooseAirport(){
         LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(8),dp(16),dp(8));body.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        airportSearch=new EditText(this);airportSearch.setSingleLine(true);airportSearch.setHint("جستجوی شهر یا فرودگاه");body.addView(airportSearch);
+        airportSearch=new EditText(this);airportSearch.setTextColor(INK);airportSearch.setHintTextColor(MUTED);airportSearch.setSingleLine(true);airportSearch.setHint("جستجوی شهر یا فرودگاه");body.addView(airportSearch);
         airportMessage=text("",12,MUTED,false);body.addView(airportMessage);
-        ListView list=new ListView(this);airportAdapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());list.setAdapter(airportAdapter);body.addView(list,new LinearLayout.LayoutParams(-1,dp(270)));
+        ListView list=new ListView(this);airportAdapter=new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,new ArrayList<>()){@Override public View getView(int pos,View convert,ViewGroup parent){View v=super.getView(pos,convert,parent);if(v instanceof TextView)((TextView)v).setTextColor(INK);return v;}};list.setAdapter(airportAdapter);body.addView(list,new LinearLayout.LayoutParams(-1,dp(270)));
         list.setOnItemClickListener((p,v,pos,id)->{if(pos<airportKeys.size())setAirport(airportKeys.get(pos));});
         airportSearch.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){updateAirportList();}public void afterTextChanged(Editable e){}});
         Button refresh=button("دریافت فهرست از FIDS");refresh.setOnClickListener(v->loadDirectory());body.addView(refresh);
         Button manual=button("افزودن با لینک رسمی فرودگاه");manual.setOnClickListener(v->manualAirport());body.addView(manual);
-        airportDialog=new android.app.AlertDialog.Builder(this,R.style.AirlineDialog).setTitle("انتخاب فرودگاه").setView(body).setNegativeButton("بستن",null).create();airportDialog.show();updateAirportList();loadDirectory();
+        airportDialog=new android.app.AlertDialog.Builder(this,dialogStyle()).setTitle("انتخاب فرودگاه").setView(body).setNegativeButton("بستن",null).create();airportDialog.show();updateAirportList();loadDirectory();
     }
     private void manualAirport(){
         LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(8),dp(16),dp(8));
-        EditText link=new EditText(this);link.setHint("https://fids.airport.ir/...");link.setSingleLine(true);body.addView(link);
-        EditText name=new EditText(this);name.setHint("نام فرودگاه");name.setSingleLine(true);body.addView(name);
-        android.app.AlertDialog d=new android.app.AlertDialog.Builder(this,R.style.AirlineDialog).setTitle("لینک رسمی FIDS").setView(body).setPositiveButton("افزودن",null).setNegativeButton("لغو",null).create();d.show();
+        EditText link=new EditText(this);link.setTextColor(INK);link.setHintTextColor(MUTED);link.setHint("https://fids.airport.ir/...");link.setSingleLine(true);body.addView(link);
+        EditText name=new EditText(this);name.setTextColor(INK);name.setHintTextColor(MUTED);name.setHint("نام فرودگاه");name.setSingleLine(true);body.addView(name);
+        android.app.AlertDialog d=new android.app.AlertDialog.Builder(this,dialogStyle()).setTitle("لینک رسمی FIDS").setView(body).setPositiveButton("افزودن",null).setNegativeButton("لغو",null).create();d.show();
         d.getButton(-1).setOnClickListener(v->{String id=idFrom(Uri.parse(link.getText().toString().trim())),n=name.getText().toString().trim();if(id.isEmpty()||n.isEmpty()||n.length()>100){link.setError("لینک رسمی دارای شناسه فرودگاه و نام لازم است");return;}if(!airports.containsKey(id)){airports.put(id,n);getPreferences(0).edit().putString("airports",new JSONObject(airports).toString()).apply();}d.dismiss();setAirport(id);});
     }
     private void loadDirectory(){
@@ -165,11 +198,11 @@ public class MainActivity extends Activity {
         if(!options.containsKey(airlineFilter))options.put(airlineFilter,airlineLabel);
         String[] keys=options.keySet().toArray(new String[0]),labels=options.values().toArray(new String[0]);
         int selected=Arrays.asList(keys).indexOf(airlineFilter);
-        new android.app.AlertDialog.Builder(this,R.style.AirlineDialog).setTitle("فیلتر ایرلاین")
+        new android.app.AlertDialog.Builder(this,dialogStyle()).setTitle("فیلتر ایرلاین")
             .setSingleChoiceItems(labels,selected,(dialog,which)->{airlineFilter=keys[which];airlineLabel=labels[which];airlineButton.setText(airlineLabel+" ▾");render();dialog.dismiss();})
             .setNegativeButton("بستن",null).show();
     }
-    private void updateTabs(){for(int i=0;i<4;i++){boolean selected=i==category;tabs[i].setBackground(ripple(selected?CYAN:0xffe5e5ea,0));tabs[i].setTextColor(selected?CARD:INK);tabs[i].setElevation(selected?dp(2):0);tabs[i].setSelected(selected);}}
+    private void updateTabs(){for(int i=0;i<4;i++){boolean selected=i==category;tabs[i].setBackground(ripple(selected?SELECTED:CONTROL,0));tabs[i].setTextColor(selected?0xffffffff:INK);tabs[i].setElevation(selected?dp(2):0);tabs[i].setSelected(selected);}}
     private void select(int k){category=k;updateTabs();flightList.animate().cancel();flightList.setAlpha(0.65f);flightList.animate().alpha(1f).setDuration(180).start();if(!ready||!validPage()){reload();return;}int token=++generation;loading=true;rows=new JSONArray();render();status.setText("در حال انتخاب "+LABELS[k]+"…");handler.postDelayed(()->{if(token==generation&&loading)fail("زمان خواندن جدول FIDS به پایان رسید.");},30000);choose(token,0);}
     private void reload(){if(destroyed)return;generation++;ready=false;loading=true;rows=new JSONArray();render();status.setText("در حال دریافت اطلاعات "+LABELS[category]+"…");if(script==null){fail("فایل خواندن داده در دسترس نیست.");return;}web.stopLoading();web.loadUrl("102".equals(airportId)?OFFICIAL:"https://fids.airport.ir/?public_airport_id="+airportId);int token=generation;handler.postDelayed(()->{if(token==generation&&loading)fail("زمان اتصال به FIDS به پایان رسید.");},30000);}
     private void fail(String reason){generation++;loading=false;ready=validPage();rows=new JSONArray();lastError=reason;status.setText(reason+" • نبود داده به معنی نبود پرواز نیست.");render();}
@@ -199,8 +232,8 @@ public class MainActivity extends Activity {
             LinearLayout outer=new LinearLayout(MainActivity.this);outer.setPadding(dp(2),dp(3),dp(2),dp(7));outer.setClipChildren(false);outer.setClipToPadding(false);
             LinearLayout card=new LinearLayout(MainActivity.this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(15),dp(12),dp(15),dp(12));card.setBackground(shape(CARD,LINE));card.setElevation(dp(2));outer.addView(card,new LinearLayout.LayoutParams(-1,-2));
             LinearLayout brand=new LinearLayout(MainActivity.this);brand.setGravity(Gravity.CENTER_VERTICAL);
-            ImageView logo=new ImageView(MainActivity.this);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setPadding(dp(3),dp(3),dp(3),dp(3));logo.setBackground(shape(0xfff2f2f7,LINE));logo.setContentDescription("لوگوی "+r.optString("airline"));
-            boolean hasLogo=false;String encoded=r.optString("logo");if(!encoded.isEmpty()&&encoded.length()<=40000){try{byte[] bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(bitmap!=null){logo.setImageBitmap(bitmap);hasLogo=true;}}catch(Exception ignored){}}
+            ImageView logo=new ImageView(MainActivity.this);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setPadding(dp(3),dp(3),dp(3),dp(3));logo.setBackground(shape(CONTROL,LINE));logo.setContentDescription("لوگوی "+r.optString("airline"));
+            boolean hasLogo=false;String encoded=r.optString("logo");if(!encoded.isEmpty()&&encoded.length()<=40000){try{byte[] bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length);if(bitmap!=null&&bitmap.getWidth()<=96&&bitmap.getHeight()<=96){int[] pixels=new int[bitmap.getWidth()*bitmap.getHeight()];bitmap.getPixels(pixels,0,bitmap.getWidth(),0,0,bitmap.getWidth(),bitmap.getHeight());if(LogoContrast.hasVisiblePixels(pixels)){logo.setBackground(shape(LogoContrast.background(pixels),LINE));logo.setImageBitmap(bitmap);hasLogo=true;}}}catch(Exception ignored){}}
             if(!hasLogo){logo.setImageResource(android.R.drawable.ic_menu_directions);logo.setColorFilter(CYAN);logo.setContentDescription("آیکون عمومی ایرلاین");}
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(46),dp(46));lp.setMarginEnd(dp(10));brand.addView(logo,lp);
             LinearLayout brandText=new LinearLayout(MainActivity.this);brandText.setOrientation(LinearLayout.VERTICAL);brandText.addView(text(AirlineFilter.label(r.optString("airline")),17,INK,true));brandText.addView(text(r.optString("number"),13,MUTED,false));brand.addView(brandText,new LinearLayout.LayoutParams(0,-2,1));card.addView(brand,spaced(-1,-2,8));
@@ -213,10 +246,10 @@ public class MainActivity extends Activity {
 
             View divider=new View(MainActivity.this);divider.setBackgroundColor(LINE);card.addView(divider,spaced(-1,dp(1),7));
             String state=r.optString("status","—"),s=norm(state);
-            int tint=0xfff2f2f7,fg=MUTED;
-            if(s.contains("لغو")||s.contains("cancel")){tint=0xffffe8e7;fg=0xffb42318;}
-            else if(s.contains("تاخیر")||s.contains("تأخیر")||s.contains("delay")){tint=0xfffff0d7;fg=GOLD;}
-            else if(s.contains("طبق برنامه")||s.contains("نشست")||s.contains("انجام")||s.contains("پرواز کرد")||s.contains("پروازکرد")){tint=0xffe6f5eb;fg=0xff16743b;}
+            int tint=CONTROL,fg=MUTED;
+            if(s.contains("لغو")||s.contains("cancel")){tint=dark?0xff4a2428:0xffffe8e7;fg=dark?0xffffa7a4:0xffb42318;}
+            else if(s.contains("تاخیر")||s.contains("تأخیر")||s.contains("delay")){tint=dark?0xff48351d:0xfffff0d7;fg=GOLD;}
+            else if(s.contains("طبق برنامه")||s.contains("نشست")||s.contains("انجام")||s.contains("پرواز کرد")||s.contains("پروازکرد")){tint=dark?0xff203d2c:0xffe6f5eb;fg=dark?0xff91e4aa:0xff16743b;}
             TextView badge=text(state,13,fg,true);badge.setBackground(shape(tint,0));badge.setPadding(dp(11),dp(5),dp(11),dp(5));card.addView(badge,new LinearLayout.LayoutParams(-2,-2));
             if(!r.optString("actual").isEmpty())card.addView(text("زمان واقعی: "+r.optString("actual"),13,INK,false));
             if(!r.optString("estimated").isEmpty())card.addView(text("زمان تخمینی: "+r.optString("estimated"),13,INK,false));
