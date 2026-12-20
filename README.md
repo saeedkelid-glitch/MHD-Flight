@@ -15,3 +15,5 @@ Version 1.1: airport selector discovers official FIDS links and airport select o
 Version 1.2: adaptive logo tile based on alpha-aware contrast, original logo pixels unchanged; persistent light/dark toggle changes native palette in place without reloading FIDS. Both dialog palettes supported. Logo contrast tests use white, black, dark blue and transparent fixtures. Live device visual verification remains required.
 
 Version 1.3: equal weighted 62dp header tiles for Iran clock, airport selection and theme; left-aligned creator credit and Telegram icon with a two-second blink while foregrounded. Tapping the credit opens the fixed https://t.me/sss8913 URL externally. Flight parser and existing features unchanged. Device layout and external app routing require device verification.
+
+Version 1.4: clock digits on the physical left and bold Iran clock label on the right, both centered in the existing equal-size tile. Airport picker retains automatic official directory discovery and search, with manual add and refresh buttons removed. Previously discovered airports remain cached. Other features unchanged.

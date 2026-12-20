@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
     private void applyTheme(){
         palette();systemBars();
         root.setBackgroundColor(BG);panel.setBackgroundColor(BG);
-        title.setTextColor(INK);creatorLabel.setTextColor(CYAN);clock.setTextColor(INK);clockLabel.setTextColor(MUTED);
+        title.setTextColor(INK);creatorLabel.setTextColor(CYAN);clock.setTextColor(INK);clockLabel.setTextColor(INK);
         timeBox.setBackground(shape(CARD,LINE));segments.setBackground(shape(CONTROL,0));
         recolorButton(airportButton);recolorButton(airlineButton);recolorButton(refreshButton);recolorButton(themeButton);
         themeButton.setText(themeLabel());themeButton.setContentDescription(dark?"حالت روشن":"حالت تیره");
@@ -139,8 +139,11 @@ public class MainActivity extends Activity {
         heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));panel.addView(heading,spaced(-1,-2,8));
         // Three equal-width, equal-height tiles; no flight data or filter changes.
         LinearLayout header=new LinearLayout(this);header.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);header.setGravity(Gravity.CENTER_VERTICAL);header.setOrientation(LinearLayout.HORIZONTAL);
-        timeBox=new LinearLayout(this);timeBox.setOrientation(LinearLayout.VERTICAL);timeBox.setGravity(Gravity.CENTER);timeBox.setBackground(shape(CARD,LINE));timeBox.setPadding(dp(3),dp(2),dp(3),dp(2));
-        clock=text(time("HH:mm"),22,INK,true);clock.setTextDirection(View.TEXT_DIRECTION_LTR);timeBox.addView(clock);clockLabel=text("ساعت ایران",11,MUTED,false);timeBox.addView(clockLabel);header.addView(timeBox,headerBox(false));
+        timeBox=new LinearLayout(this);timeBox.setOrientation(LinearLayout.HORIZONTAL);timeBox.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);timeBox.setGravity(Gravity.CENTER);timeBox.setBackground(shape(CARD,LINE));timeBox.setPadding(dp(3),dp(2),dp(3),dp(2));
+        clock=text(time("HH:mm"),16,INK,true);clock.setTextDirection(View.TEXT_DIRECTION_LTR);clock.setTypeface(Typeface.DEFAULT,Typeface.BOLD);clock.setGravity(Gravity.CENTER);clock.setSingleLine(true);clock.setPadding(0,0,0,0);
+        clockLabel=text("ساعت ایران",11,INK,true);clockLabel.setTextDirection(View.TEXT_DIRECTION_RTL);clockLabel.setTypeface(Typeface.DEFAULT,Typeface.BOLD);clockLabel.setGravity(Gravity.CENTER);clockLabel.setSingleLine(true);clockLabel.setPadding(0,0,0,0);
+        if(android.os.Build.VERSION.SDK_INT>=26){clock.setAutoSizeTextTypeUniformWithConfiguration(9,16,1,android.util.TypedValue.COMPLEX_UNIT_SP);clockLabel.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);}
+        timeBox.addView(clock,new LinearLayout.LayoutParams(0,-1,1.05f));timeBox.addView(clockLabel,new LinearLayout.LayoutParams(0,-1,1f));header.addView(timeBox,headerBox(false));
         airportButton=button("✈  "+airportName+"  ▾");airportButton.setGravity(Gravity.CENTER);airportButton.setTextDirection(View.TEXT_DIRECTION_RTL);airportButton.setMaxLines(2);airportButton.setEllipsize(android.text.TextUtils.TruncateAt.END);airportButton.setPadding(dp(4),dp(3),dp(4),dp(3));airportButton.setOnClickListener(v->chooseAirport());header.addView(airportButton,headerBox(false));
         themeButton=button(themeLabel());themeButton.setTextSize(15);themeButton.setGravity(Gravity.CENTER);themeButton.setPadding(dp(3),dp(2),dp(3),dp(2));themeButton.setContentDescription(dark?"حالت روشن":"حالت تیره");themeButton.setOnClickListener(v->toggleTheme());header.addView(themeButton,headerBox(true));panel.addView(header,spaced(-1,-2,12));
         segments=new LinearLayout(this);segments.setOrientation(LinearLayout.VERTICAL);segments.setBackground(shape(CONTROL,0));segments.setPadding(dp(3),dp(3),dp(3),dp(3));
@@ -151,7 +154,7 @@ public class MainActivity extends Activity {
         status=text("در حال اتصال به FIDS…",12,MUTED,false);panel.addView(status);
         count=text("",16,INK,true);panel.addView(count,spaced(-1,-2,3));
         flightList=new ListView(this);flightList.setDivider(null);flightList.setCacheColorHint(Color.TRANSPARENT);flightList.setClipToPadding(false);flightList.setPadding(dp(1),dp(2),dp(1),dp(5));flightList.setSelector(android.R.color.transparent);adapter=new FlightAdapter();flightList.setAdapter(adapter);panel.addView(flightList,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);source=text("FIDS  •  نسخه ۱٫۳",11,MUTED,false);footer.addView(source,new LinearLayout.LayoutParams(0,-2,1));diagButton=button("گزارش اتصال");diagButton.setTextSize(12);diagButton.setBackground(ripple(BG,0));diagButton.setOnClickListener(v->diagnostic());footer.addView(diagButton,new LinearLayout.LayoutParams(-2,dp(36)));panel.addView(footer);
+        LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);source=text("FIDS  •  نسخه ۱٫۴",11,MUTED,false);footer.addView(source,new LinearLayout.LayoutParams(0,-2,1));diagButton=button("گزارش اتصال");diagButton.setTextSize(12);diagButton.setBackground(ripple(BG,0));diagButton.setOnClickListener(v->diagnostic());footer.addView(diagButton,new LinearLayout.LayoutParams(-2,dp(36)));panel.addView(footer);
         setContentView(root);search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){render();}public void afterTextChanged(Editable e){}});
         try(InputStream in=getAssets().open("fids-category.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);script=new String(out.toByteArray(),StandardCharsets.UTF_8);}catch(IOException e){script=null;}
         web.setWebViewClient(new WebViewClient(){
@@ -187,16 +190,7 @@ public class MainActivity extends Activity {
         ListView list=new ListView(this);airportAdapter=new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,new ArrayList<>()){@Override public View getView(int pos,View convert,ViewGroup parent){View v=super.getView(pos,convert,parent);if(v instanceof TextView)((TextView)v).setTextColor(INK);return v;}};list.setAdapter(airportAdapter);body.addView(list,new LinearLayout.LayoutParams(-1,dp(270)));
         list.setOnItemClickListener((p,v,pos,id)->{if(pos<airportKeys.size())setAirport(airportKeys.get(pos));});
         airportSearch.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){updateAirportList();}public void afterTextChanged(Editable e){}});
-        Button refresh=button("دریافت فهرست از FIDS");refresh.setOnClickListener(v->loadDirectory());body.addView(refresh);
-        Button manual=button("افزودن با لینک رسمی فرودگاه");manual.setOnClickListener(v->manualAirport());body.addView(manual);
         airportDialog=new android.app.AlertDialog.Builder(this,dialogStyle()).setTitle("انتخاب فرودگاه").setView(body).setNegativeButton("بستن",null).create();airportDialog.show();updateAirportList();loadDirectory();
-    }
-    private void manualAirport(){
-        LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(8),dp(16),dp(8));
-        EditText link=new EditText(this);link.setTextColor(INK);link.setHintTextColor(MUTED);link.setHint("https://fids.airport.ir/...");link.setSingleLine(true);body.addView(link);
-        EditText name=new EditText(this);name.setTextColor(INK);name.setHintTextColor(MUTED);name.setHint("نام فرودگاه");name.setSingleLine(true);body.addView(name);
-        android.app.AlertDialog d=new android.app.AlertDialog.Builder(this,dialogStyle()).setTitle("لینک رسمی FIDS").setView(body).setPositiveButton("افزودن",null).setNegativeButton("لغو",null).create();d.show();
-        d.getButton(-1).setOnClickListener(v->{String id=idFrom(Uri.parse(link.getText().toString().trim())),n=name.getText().toString().trim();if(id.isEmpty()||n.isEmpty()||n.length()>100){link.setError("لینک رسمی دارای شناسه فرودگاه و نام لازم است");return;}if(!airports.containsKey(id)){airports.put(id,n);getPreferences(0).edit().putString("airports",new JSONObject(airports).toString()).apply();}d.dismiss();setAirport(id);});
     }
     private void loadDirectory(){
         if(directoryLoading||destroyed||script==null)return;directoryLoading=true;updateAirportList();
