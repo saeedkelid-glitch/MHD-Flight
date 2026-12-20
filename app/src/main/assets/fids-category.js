@@ -1,7 +1,35 @@
-(function(index,mode){
+(function(index,mode,airportId="102"){
 "use strict";
 const labels=["پروازهای ورودی داخلی","پروازهای خروجی داخلی","پروازهای ورودی خارجی","پروازهای خروجی خارجی"];
-if(location.protocol!=="https:"||location.hostname!=="fids.airport.ir"||!(location.pathname.startsWith("/102/")||location.pathname==="/102"||new URLSearchParams(location.search).get("public_airport_id")==="102"))return {ok:false,reason:"نشانی مشهد تأیید نشد."};
+if(location.protocol!=="https:"||location.hostname!=="fids.airport.ir")return {ok:false,reason:"نشانی FIDS تأیید نشد."};
+
+function airportDirectory(){
+ const result=new Map();
+ function add(id,name){
+  id=String(id||"");name=String(name||"").replace(/\s+/g," ").trim();
+  if(!/^[1-9]\d{0,7}$/.test(id)||!name||name.length>100||!/[آ-یa-z]/i.test(name)||/انتخاب|جستجو|همه فرودگاه/.test(name))return;
+  if(!result.has(id))result.set(id,{id,name});
+ }
+ function airportId(raw){
+  try{const u=new URL(raw,location.href);if(u.origin!=="https://fids.airport.ir")return "";const p=u.pathname.match(/^\/([1-9]\d{0,7})(?:\/|$)/);return p?p[1]:u.searchParams.get("public_airport_id")||"";}catch{return "";}
+ }
+ for(const a of Array.from(document.querySelectorAll("a[href]")).slice(0,3000)){
+  const id=airportId(a.getAttribute("href")),name=(a.innerText||a.textContent||a.getAttribute("title")||"").trim();
+  if(id&&name&& !/پروازهای|ورودی|خروجی|صفحه اصلی/.test(name))add(id,name);
+ }
+ for(const s of Array.from(document.querySelectorAll("select")).slice(0,100)){
+  const options=Array.from(s.options||[]),context=[s.name,s.id,s.getAttribute("aria-label"),s.getAttribute("title")].join(" ");
+  const airport=/airport|فرودگاه/i.test(context)||options.some(o=>/فرودگاه|مهرآباد|مشهد/.test(o.textContent||""));
+  if(!airport)continue;
+  for(const o of options){const v=o.value||"";add(airportId(v)||v,o.textContent);}
+ }
+ return Array.from(result.values()).slice(0,200);
+}
+if(mode==="directory")return {ok:true,airports:airportDirectory()};
+airportId=String(airportId);
+const pathId=location.pathname.match(/^\/([1-9]\d{0,7})(?:\/|$)/);
+const queryId=new URLSearchParams(location.search).get("public_airport_id");
+if(!/^[1-9]\d{0,7}$/.test(airportId)||!(pathId?pathId[1]===airportId:queryId===airportId))return {ok:false,reason:"فرودگاه انتخاب‌شده تأیید نشد."};
 const norm=s=>String(s||"").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[\s\u200c\u200e\u200f\u00a0]/g,"").trim();
 const vis=e=>{for(let n=e;n&&n.nodeType===1;n=n.parentElement){const s=getComputedStyle(n);if(n.hidden||s.display==="none"||s.visibility==="hidden"||s.visibility==="collapse")return false;}return true;};
 const primary=Array.from(document.querySelectorAll("a,button,[role=tab],[onclick],[data-toggle],[data-bs-toggle]")).slice(0,10000);
@@ -100,6 +128,25 @@ const proof=targetProven||activeProven;
     const unique=[...new Map(candidates.map(h=>[JSON.stringify(h),h])).values()];
     return unique;
   }
+  const logoCache=new Map();
+  function airlineLogo(c){
+    // Use only images supplied by FIDS inside the airline cell.
+    const images=list(c,"img");
+    if(images.length!==1)return "";
+    const im=images[0],src=im.currentSrc||im.src||"";
+    if(!src||!im.complete||!im.naturalWidth||!im.naturalHeight)return "";
+    if(logoCache.has(src))return logoCache.get(src);
+    let result="";
+    try{
+      const u=new URL(src,location.href);
+      if(u.protocol!=="https:"||u.hostname!=="fids.airport.ir")return "";
+      const canvas=document.createElement("canvas"),ratio=Math.min(1,96/Math.max(im.naturalWidth,im.naturalHeight));
+      canvas.width=Math.max(1,Math.round(im.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(im.naturalHeight*ratio));
+      canvas.getContext("2d").drawImage(im,0,0,canvas.width,canvas.height);
+      const data=canvas.toDataURL("image/png");if(data.length<=40000&&data.startsWith("data:image/png;base64,"))result=data.slice(22);
+    }catch{}
+    logoCache.set(src,result);return result;
+  }
   function extractRow(r,h){
     const cs=cells(r);if(!cs.length||cs.some(c=>Number(c.rowSpan)>1))return null;
     const expanded=cs.flatMap(c=>span(c)===1?[c]:Array(Math.min(span(c),100)).fill(null));
@@ -117,6 +164,7 @@ const proof=targetProven||activeProven;
     for(let i=0;i<h.length;i++){const k=h[i],c=expanded[i];if(!k||!c)continue;
       const label=cellLabel(c);if(label&&label!==k)return null;
       row[k]=value(c,k);
+      if(k==="airline"){const logo=airlineLogo(c);if(logo)row.logo=logo;}
     }
     const number=clean(row.number),city=clean(row.origin||row.destination);
     if(!number||number.length>40||!/[0-9۰-۹٠-٩]/.test(number)||!city||!row.scheduled)return null;
@@ -163,7 +211,7 @@ if(mode==="diagnostic")return {ok:true,labels:controls.map((e,i)=>({label:labels
 if(!chosen)return {ok:false,reason:"کنترل دسته پرواز در FIDS پیدا نشد."};
 if(mode==="select"){
  if(!proof){
-  if(chosen.matches("a")){const h=chosen.getAttribute("href");if(h&&!h.startsWith("#")&&!h.startsWith("javascript:")){try{const u=new URL(h,location.href);if(u.origin!==location.origin||!(u.pathname.startsWith("/102/")||u.pathname==="/102"||u.searchParams.get("public_airport_id")==="102"))return {ok:false,reason:"مسیر دسته خارج از تابلوی مشهد است."};}catch{return {ok:false,reason:"نشانی دسته معتبر نیست."};}}}
+  if(chosen.matches("a")){const h=chosen.getAttribute("href");if(h&&!h.startsWith("#")&&!h.startsWith("javascript:")){try{const u=new URL(h,location.href);if(u.origin!==location.origin||!(u.pathname.startsWith("/"+airportId+"/")||u.pathname==="/"+airportId||u.searchParams.get("public_airport_id")===airportId))return {ok:false,reason:"مسیر دسته خارج از تابلوی مشهد است."};}catch{return {ok:false,reason:"نشانی دسته معتبر نیست."};}}}
   chosen.click();
  }
  return {ok:true};
@@ -174,5 +222,5 @@ const result=readTables(scope);
 if(!result.ok)return result;
 const expectedDirection=index%2===0?"ورودی":"خروجی";
 if(result.groups.length!==1||result.groups[0].direction!==expectedDirection)return {ok:false,reason:"جدول این دسته به‌طور یکتا تأیید نشد."};
-return {ok:true,category:index,rows:result.groups[0].rows};
+return {ok:true,category:index,airportId,airports:airportDirectory(),rows:result.groups[0].rows};
 })
