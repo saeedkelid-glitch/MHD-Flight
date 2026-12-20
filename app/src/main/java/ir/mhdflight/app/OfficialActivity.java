@@ -24,6 +24,7 @@ public class OfficialActivity extends Activity {
     private static final String[] URLS = {MainActivity.OFFICIAL, MainActivity.LEGACY, FA, FD, AA, AD, AJ_A, AJ_D};
     private static final String[] LABELS = {"FIDS مشهد • نشانی جدید", "FIDS • نشانی قبلی", "Flightera • ورودی", "Flightera • خروجی", "Airport Information • ورودی", "Airport Information • خروجی", "آسمان‌جو • ورودی", "آسمان‌جو • خروجی"};
     private WebView web;
+    private FidsCards cards;
     private TextView status;
     private Spinner selector;
     private String selected = MainActivity.OFFICIAL;
@@ -32,6 +33,7 @@ public class OfficialActivity extends Activity {
     private final Runnable tick = new Runnable() { public void run() {
         // Do not reload the official page automatically: a full reload may reset the selected flight category.
         if (active && web != null && (selected.equals(AJ_A) || selected.equals(AJ_D)) && !failed) web.reload();
+        if (active && cards != null && cards.isShowing()) cards.read();
         if (active) handler.postDelayed(this, 60000);
     }};
     static boolean isBoard(Uri u) {
@@ -62,6 +64,7 @@ public class OfficialActivity extends Activity {
         });
     }
     private void loadBoard(int i) {
+        if(cards!=null)cards.hide();
         selected = URLS[i]; failed=false;
         web.stopLoading(); web.loadUrl(selected);
     }
@@ -77,19 +80,20 @@ public class OfficialActivity extends Activity {
         Button browser = new Button(this); browser.setText("مرورگر"); browser.setOnClickListener(v -> browser()); bar.addView(browser);
         root.addView(bar);
         Button diag = new Button(this); diag.setText("کپی گزارش اتصال FIDS"); diag.setOnClickListener(v -> copyDiagnostics()); root.addView(diag);
+        Button custom = new Button(this); custom.setText("نمایش اختصاصی پروازها"); custom.setOnClickListener(v -> { if(cards!=null && isOfficial() && !failed) { if(cards.isShowing())cards.hide(); else cards.show(); } else Toast.makeText(this,"ابتدا تابلوی رسمی FIDS را باز کنید",Toast.LENGTH_SHORT).show(); }); root.addView(custom);
         selector = new Spinner(this); ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, LABELS);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); selector.setAdapter(adapter); root.addView(selector);
         status = new TextView(this); status.setTextColor(Color.WHITE); status.setPadding(16,12,16,12); status.setGravity(Gravity.CENTER); root.addView(status);
         web = new WebView(this); WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); s.setSupportZoom(true); s.setBuiltInZoomControls(true); s.setDisplayZoomControls(false);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) { return !allowed(req.getUrl()); }
-            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon) { if(!allowed(Uri.parse(url)))return; failed=false; status.setText("در حال اتصال به منبع انتخاب‌شده…"); }
+            @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon) { if(!allowed(Uri.parse(url)))return; if(cards!=null)cards.hide(); failed=false; status.setText("در حال اتصال به منبع انتخاب‌شده…"); }
             @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error) { if(req.isForMainFrame() && allowed(req.getUrl())) { failed=true; status.setText("اتصال برقرار نشد؛ نشانی قبلی FIDS یا مرورگر را امتحان کنید. کد: "+error.getErrorCode()+""); } }
             @Override public void onReceivedHttpError(WebView view,WebResourceRequest req,WebResourceResponse error) { if(req.isForMainFrame() && allowed(req.getUrl())) { failed=true; status.setText("منبع پاسخ معتبر نداد؛ منبع دیگری را انتخاب کنید."); } }
             @Override public void onReceivedSslError(WebView view,SslErrorHandler h,android.net.http.SslError e) { h.cancel(); if(allowed(Uri.parse(e.getUrl()))) { failed=true; status.setText("خطای امنیتی اتصال؛ منبع دیگری را انتخاب کنید."); } }
             @Override public void onPageFinished(WebView view,String url) { if(!failed && allowed(Uri.parse(url))) status.setText(isOfficial()?"FIDS مشهد • چهار دسته را در خود تابلو انتخاب کنید.":"منبع غیررسمی • پوشش و تازگی داده تضمین نیست؛ در صورت نیاز مرورگر را باز کنید."); }
         });
-        root.addView(web,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
+        FrameLayout frame=new FrameLayout(this);frame.addView(web,new FrameLayout.LayoutParams(-1,-1));cards=new FidsCards(this,web,frame);root.addView(frame,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
         Uri requested=getIntent().getData(); int initial=0;
         if(isBoard(requested)) for(int i=0;i<URLS.length;i++) if(URLS[i].equals(requested.toString())) initial=i;
         if(state!=null) initial=Math.max(0,Math.min(URLS.length-1,state.getInt("source",initial)));
@@ -99,6 +103,7 @@ public class OfficialActivity extends Activity {
             @Override public void onNothingSelected(AdapterView<?> parent){}
         });
     }
+    @Override public void onBackPressed(){if(cards!=null&&cards.isShowing()){cards.hide();return;}super.onBackPressed();}
     @Override protected void onSaveInstanceState(Bundle out){out.putInt("source",selector.getSelectedItemPosition());super.onSaveInstanceState(out);}
     @Override protected void onResume() { super.onResume(); active=true; handler.removeCallbacks(tick); handler.postDelayed(tick,60000); }
     @Override protected void onPause() { active=false; handler.removeCallbacks(tick); super.onPause(); }
