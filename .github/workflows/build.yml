@@ -30,6 +30,17 @@ jobs:
           fi
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+      - name: Validate bundled dashboard script
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path('app/src/main/assets/index.html').read_text()
+          assert 'https://asemanjoo.ir/airport/MHD/arrivals' in html
+          assert 'id="publicTabs"' in html
+          Path('/tmp/mhd-dashboard.js').write_text(re.search(r'<script>(.*?)</script>',html,re.S).group(1))
+          PY
+          node --check /tmp/mhd-dashboard.js
       - run: gradle :app:assembleDebug --no-daemon
       - run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
