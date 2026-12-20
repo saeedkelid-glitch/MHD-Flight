@@ -29,7 +29,9 @@ public class MainActivity extends Activity {
     private boolean dark;
     private FrameLayout root;
     private LinearLayout panel,timeBox,segments;
-    private TextView title,clockLabel,source;
+    private TextView title,clockLabel,source,creatorLabel;
+    private ImageView telegramIcon;
+    private static final String CREATOR_URL="https://t.me/sss8913";
     private Button themeButton,refreshButton,diagButton;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private WebView web;
@@ -55,6 +57,23 @@ public class MainActivity extends Activity {
     private String script,lastError="";
     private final Runnable periodic=new Runnable(){public void run(){if(!active||destroyed)return;if(!loading)reload();handler.postDelayed(this,60000);}};
     private final Runnable clockTick=new Runnable(){public void run(){if(!active||destroyed)return;clock.setText(time("HH:mm"));handler.postDelayed(this,1000);}};
+    private final Runnable telegramBlink=new Runnable(){public void run(){
+        if(!active||destroyed||telegramIcon==null)return;
+        telegramIcon.animate().cancel();telegramIcon.setAlpha(1f);
+        telegramIcon.animate().alpha(0.15f).setDuration(180).withEndAction(()->{
+            if(active&&!destroyed)telegramIcon.animate().alpha(1f).setDuration(220).start();
+        }).start();
+        handler.postDelayed(this,2000);
+    }};
+    private void openCreator(){
+        try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(CREATOR_URL)));}
+        catch(android.content.ActivityNotFoundException e){Toast.makeText(this,"برنامه‌ای برای باز کردن لینک تلگرام پیدا نشد.",Toast.LENGTH_SHORT).show();}
+    }
+    private LinearLayout.LayoutParams headerBox(boolean last){
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(62),1f);
+        if(!last)p.setMarginEnd(dp(6));return p;
+    }
+    private String themeLabel(){return dark?"☀\nحالت روشن":"☾\nحالت تیره";}
     private void palette(){
         BG=dark?0xff111113:0xfff2f2f7;CARD=dark?0xff242428:0xffffffff;
         INK=dark?0xfff5f5f7:0xff1c1c1e;MUTED=dark?0xffb5b5bf:0xff636366;
@@ -72,10 +91,10 @@ public class MainActivity extends Activity {
     private void applyTheme(){
         palette();systemBars();
         root.setBackgroundColor(BG);panel.setBackgroundColor(BG);
-        title.setTextColor(INK);clock.setTextColor(INK);clockLabel.setTextColor(MUTED);
+        title.setTextColor(INK);creatorLabel.setTextColor(CYAN);clock.setTextColor(INK);clockLabel.setTextColor(MUTED);
         timeBox.setBackground(shape(CARD,LINE));segments.setBackground(shape(CONTROL,0));
         recolorButton(airportButton);recolorButton(airlineButton);recolorButton(refreshButton);recolorButton(themeButton);
-        themeButton.setText(dark?"☀":"☾");themeButton.setContentDescription(dark?"حالت روشن":"حالت تیره");
+        themeButton.setText(themeLabel());themeButton.setContentDescription(dark?"حالت روشن":"حالت تیره");
         search.setTextColor(INK);search.setHintTextColor(MUTED);search.setBackground(shape(CONTROL,0));
         status.setTextColor(MUTED);count.setTextColor(INK);source.setTextColor(MUTED);
         diagButton.setTextColor(CYAN);diagButton.setBackground(ripple(BG,0));
@@ -107,12 +126,23 @@ public class MainActivity extends Activity {
         WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setUseWideViewPort(true);ws.setLoadWithOverviewMode(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);ws.setJavaScriptCanOpenWindowsAutomatically(false);ws.setSupportMultipleWindows(false);
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
         panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);panel.setBackgroundColor(BG);panel.setClickable(true);panel.setPadding(dp(16),dp(8),dp(16),dp(5));root.addView(panel,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout titles=new LinearLayout(this);titles.setOrientation(LinearLayout.VERTICAL);
-        title=text("MHD Flight",30,INK,true);title.setTextDirection(View.TEXT_DIRECTION_LTR);title.setGravity(Gravity.RIGHT);titles.addView(title);
-        airportButton=button("✈  "+airportName+"  ▾");airportButton.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);airportButton.setOnClickListener(v->chooseAirport());titles.addView(airportButton,new LinearLayout.LayoutParams(-1,dp(39)));header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
-        timeBox=new LinearLayout(this);timeBox.setOrientation(LinearLayout.VERTICAL);timeBox.setGravity(Gravity.CENTER);timeBox.setBackground(shape(CARD,LINE));timeBox.setPadding(dp(13),dp(5),dp(13),dp(5));
-        clock=text(time("HH:mm"),24,INK,true);clock.setTextDirection(View.TEXT_DIRECTION_LTR);timeBox.addView(clock);clockLabel=text("ساعت ایران",11,MUTED,false);timeBox.addView(clockLabel);header.addView(timeBox);themeButton=button(dark?"☀":"☾");themeButton.setTextSize(22);themeButton.setContentDescription(dark?"حالت روشن":"حالت تیره");themeButton.setOnClickListener(v->toggleTheme());LinearLayout.LayoutParams themeParams=new LinearLayout.LayoutParams(dp(42),dp(42));themeParams.setMarginStart(dp(6));header.addView(themeButton,themeParams);panel.addView(header,spaced(-1,-2,12));
+        // Keep the credit on the physical left, regardless of the RTL panel.
+        LinearLayout heading=new LinearLayout(this);heading.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);heading.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout credit=new LinearLayout(this);credit.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);credit.setGravity(Gravity.CENTER_VERTICAL);credit.setPadding(0,dp(5),dp(4),dp(5));
+        creatorLabel=text("Creator : saeed kelidari",12,CYAN,true);creatorLabel.setTextDirection(View.TEXT_DIRECTION_LTR);creatorLabel.setSingleLine(true);creatorLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        credit.addView(creatorLabel,new LinearLayout.LayoutParams(-2,-2));
+        telegramIcon=new ImageView(this);telegramIcon.setImageResource(R.drawable.ic_telegram);telegramIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);telegramIcon.setContentDescription("Telegram");
+        LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(23),dp(23));iconParams.leftMargin=dp(5);credit.addView(telegramIcon,iconParams);
+        credit.setClickable(true);credit.setFocusable(true);credit.setOnClickListener(v->openCreator());credit.setContentDescription("Creator : saeed kelidari — Telegram");
+        heading.addView(credit,new LinearLayout.LayoutParams(-2,-2));
+        title=text("MHD Flight",21,INK,true);title.setTextDirection(View.TEXT_DIRECTION_LTR);title.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));panel.addView(heading,spaced(-1,-2,8));
+        // Three equal-width, equal-height tiles; no flight data or filter changes.
+        LinearLayout header=new LinearLayout(this);header.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);header.setGravity(Gravity.CENTER_VERTICAL);header.setOrientation(LinearLayout.HORIZONTAL);
+        timeBox=new LinearLayout(this);timeBox.setOrientation(LinearLayout.VERTICAL);timeBox.setGravity(Gravity.CENTER);timeBox.setBackground(shape(CARD,LINE));timeBox.setPadding(dp(3),dp(2),dp(3),dp(2));
+        clock=text(time("HH:mm"),22,INK,true);clock.setTextDirection(View.TEXT_DIRECTION_LTR);timeBox.addView(clock);clockLabel=text("ساعت ایران",11,MUTED,false);timeBox.addView(clockLabel);header.addView(timeBox,headerBox(false));
+        airportButton=button("✈  "+airportName+"  ▾");airportButton.setGravity(Gravity.CENTER);airportButton.setTextDirection(View.TEXT_DIRECTION_RTL);airportButton.setMaxLines(2);airportButton.setEllipsize(android.text.TextUtils.TruncateAt.END);airportButton.setPadding(dp(4),dp(3),dp(4),dp(3));airportButton.setOnClickListener(v->chooseAirport());header.addView(airportButton,headerBox(false));
+        themeButton=button(themeLabel());themeButton.setTextSize(15);themeButton.setGravity(Gravity.CENTER);themeButton.setPadding(dp(3),dp(2),dp(3),dp(2));themeButton.setContentDescription(dark?"حالت روشن":"حالت تیره");themeButton.setOnClickListener(v->toggleTheme());header.addView(themeButton,headerBox(true));panel.addView(header,spaced(-1,-2,12));
         segments=new LinearLayout(this);segments.setOrientation(LinearLayout.VERTICAL);segments.setBackground(shape(CONTROL,0));segments.setPadding(dp(3),dp(3),dp(3),dp(3));
         for(int i=0;i<2;i++){LinearLayout line=new LinearLayout(this);for(int j=0;j<2;j++){final int k=i*2+j;Button b=button((k%2==0?"↘ ":"↗ ")+LABELS[k]);tabs[k]=b;b.setOnClickListener(v->select(k));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(43),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));line.addView(b,lp);}segments.addView(line);}panel.addView(segments,spaced(-1,-2,10));
         LinearLayout tools=new LinearLayout(this);refreshButton=button("↻  تازه‌سازی");refreshButton.setOnClickListener(v->reload());LinearLayout.LayoutParams refreshParams=new LinearLayout.LayoutParams(0,dp(43),1);refreshParams.setMarginEnd(dp(8));tools.addView(refreshButton,refreshParams);
@@ -121,7 +151,7 @@ public class MainActivity extends Activity {
         status=text("در حال اتصال به FIDS…",12,MUTED,false);panel.addView(status);
         count=text("",16,INK,true);panel.addView(count,spaced(-1,-2,3));
         flightList=new ListView(this);flightList.setDivider(null);flightList.setCacheColorHint(Color.TRANSPARENT);flightList.setClipToPadding(false);flightList.setPadding(dp(1),dp(2),dp(1),dp(5));flightList.setSelector(android.R.color.transparent);adapter=new FlightAdapter();flightList.setAdapter(adapter);panel.addView(flightList,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);source=text("FIDS  •  نسخه ۱٫۲",11,MUTED,false);footer.addView(source,new LinearLayout.LayoutParams(0,-2,1));diagButton=button("گزارش اتصال");diagButton.setTextSize(12);diagButton.setBackground(ripple(BG,0));diagButton.setOnClickListener(v->diagnostic());footer.addView(diagButton,new LinearLayout.LayoutParams(-2,dp(36)));panel.addView(footer);
+        LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);source=text("FIDS  •  نسخه ۱٫۳",11,MUTED,false);footer.addView(source,new LinearLayout.LayoutParams(0,-2,1));diagButton=button("گزارش اتصال");diagButton.setTextSize(12);diagButton.setBackground(ripple(BG,0));diagButton.setOnClickListener(v->diagnostic());footer.addView(diagButton,new LinearLayout.LayoutParams(-2,dp(36)));panel.addView(footer);
         setContentView(root);search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){render();}public void afterTextChanged(Editable e){}});
         try(InputStream in=getAssets().open("fids-category.js");ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);script=new String(out.toByteArray(),StandardCharsets.UTF_8);}catch(IOException e){script=null;}
         web.setWebViewClient(new WebViewClient(){
@@ -260,7 +290,7 @@ public class MainActivity extends Activity {
         }
     }
     @Override protected void onSaveInstanceState(Bundle out){out.putString("airportId",airportId);out.putInt("category",category);out.putString("airlineFilter",airlineFilter);out.putString("airlineLabel",airlineLabel);super.onSaveInstanceState(out);}
-    @Override protected void onResume(){super.onResume();active=true;handler.removeCallbacks(periodic);handler.postDelayed(periodic,60000);handler.removeCallbacks(clockTick);handler.post(clockTick);}
-    @Override protected void onPause(){active=false;handler.removeCallbacks(periodic);handler.removeCallbacks(clockTick);super.onPause();}
+    @Override protected void onResume(){super.onResume();active=true;handler.removeCallbacks(periodic);handler.postDelayed(periodic,60000);handler.removeCallbacks(clockTick);handler.post(clockTick);handler.removeCallbacks(telegramBlink);handler.postDelayed(telegramBlink,2000);}
+    @Override protected void onPause(){active=false;handler.removeCallbacks(periodic);handler.removeCallbacks(clockTick);handler.removeCallbacks(telegramBlink);if(telegramIcon!=null){telegramIcon.animate().cancel();telegramIcon.setAlpha(1f);}super.onPause();}
     @Override protected void onDestroy(){destroyed=true;generation++;handler.removeCallbacksAndMessages(null);if(directoryWeb!=null){directoryWeb.stopLoading();directoryWeb.destroy();directoryWeb=null;}if(web!=null){web.stopLoading();web.destroy();web=null;}super.onDestroy();}
 }
