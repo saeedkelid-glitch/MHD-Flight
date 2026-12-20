@@ -17,8 +17,10 @@ public class OfficialActivity extends Activity {
     private static final String FD = "https://www.flightera.net/en/airport/Mashhad/OIMM/departure";
     private static final String AA = "https://www.airportinformation.com/MHD/arrivals";
     private static final String AD = "https://www.airportinformation.com/MHD/departures";
-    private static final String[] URLS = {MainActivity.OFFICIAL, FA, FD, AA, AD};
-    private static final String[] LABELS = {"تابلوی رسمی", "Flightera • ورودی", "Flightera • خروجی", "Airport Information • ورودی", "Airport Information • خروجی"};
+    private static final String AJ_A = "https://asemanjoo.ir/airport/MHD/arrivals";
+    private static final String AJ_D = "https://asemanjoo.ir/airport/MHD";
+    private static final String[] URLS = {MainActivity.OFFICIAL, FA, FD, AA, AD, AJ_A, AJ_D};
+    private static final String[] LABELS = {"تابلوی رسمی", "Flightera • ورودی", "Flightera • خروجی", "Airport Information • ورودی", "Airport Information • خروجی", "آسمان‌جو • ورودی", "آسمان‌جو • خروجی"};
     private WebView web;
     private TextView status;
     private Spinner selector;
@@ -26,7 +28,7 @@ public class OfficialActivity extends Activity {
     private boolean failed, initialized, active;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() { public void run() {
-        if (active && web != null && selected.equals(MainActivity.OFFICIAL)) web.reload();
+        if (active && web != null && (selected.equals(MainActivity.OFFICIAL) || selected.equals(AJ_A) || selected.equals(AJ_D)) && !failed) web.reload();
         if (active) handler.postDelayed(this, 60000);
     }};
     static boolean isBoard(Uri u) {
