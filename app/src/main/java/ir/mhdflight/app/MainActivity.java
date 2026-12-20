@@ -14,7 +14,8 @@ import android.view.WindowInsets;
 
 public class MainActivity extends Activity {
     private WebView web;
-    static final String OFFICIAL = "https://fids.airport.ir/?public_airport_id=102";
+    static final String OFFICIAL = "https://fids.airport.ir/102/%D8%A7%D8%B7%D9%84%D8%A7%D8%B9%D8%A7%D8%AA-%D9%BE%D8%B1%D9%88%D8%A7%D8%B2-%D9%81%D8%B1%D9%88%D8%AF%DA%AF%D8%A7%D9%87-%D9%85%D8%B4%D9%87%D8%AF";
+    static final String LEGACY = "https://fids.airport.ir/?public_airport_id=102";
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(11,23,41));
@@ -54,6 +55,7 @@ public class MainActivity extends Activity {
             }
         });
         web.loadUrl("https://mhdflight.local/index.html");
+        if (state == null) startActivity(new Intent(this, OfficialActivity.class).setData(Uri.parse(OFFICIAL)));
     }
     @Override protected void onDestroy() { if (web != null) { web.stopLoading(); web.destroy(); } super.onDestroy(); }
 }

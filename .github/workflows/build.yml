@@ -38,6 +38,7 @@ jobs:
           html = Path('app/src/main/assets/index.html').read_text()
           assert 'https://asemanjoo.ir/airport/MHD/arrivals' in html
           assert 'id="publicTabs"' in html
+          assert 'https://fids.airport.ir/102/' in html
           Path('/tmp/mhd-dashboard.js').write_text(re.search(r'<script>(.*?)</script>',html,re.S).group(1))
           PY
           node --check /tmp/mhd-dashboard.js
